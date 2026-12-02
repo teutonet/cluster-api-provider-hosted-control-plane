@@ -24,6 +24,18 @@
       "groupName": "indirect Go modules"
     },
     {
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "matchDatasources": [
         "go"
       ],
