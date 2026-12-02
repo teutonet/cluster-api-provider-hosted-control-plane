@@ -37,6 +37,16 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: ./go.mod
+          cache: false
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: |
+            go-${{ runner.os }}-
 
       - uses: arduino/setup-task@v3.0.0
         with:
@@ -54,6 +64,14 @@ jobs:
       - run: task lint
 
       - run: task build
+
+      - uses: actions/cache/save@v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
 
       - name: Log in and push image to Container Registry
         if: github.event_name == 'push'
