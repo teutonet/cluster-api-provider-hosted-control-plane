@@ -308,6 +308,7 @@ func TestReconcileAuthenticationConfig_ManagementClusterOIDC(t *testing.T) {
 	tests := []struct {
 		name                  string
 		managementClusterOIDC bool
+		withoutOIDCProviders  bool
 		objects               []runtime.Object
 		expectedIssuers       []string
 	}{
@@ -321,6 +322,12 @@ func TestReconcileAuthenticationConfig_ManagementClusterOIDC(t *testing.T) {
 			name:                  "disabled only keeps the configured issuers and does not need the root CA",
 			managementClusterOIDC: false,
 			expectedIssuers:       []string{customIssuer},
+		},
+		{
+			name:                  "disabled without configured issuers renders an empty jwt list",
+			managementClusterOIDC: false,
+			withoutOIDCProviders:  true,
+			expectedIssuers:       []string{},
 		},
 	}
 
@@ -338,7 +345,12 @@ func TestReconcileAuthenticationConfig_ManagementClusterOIDC(t *testing.T) {
 				managementClusterOIDC:        tt.managementClusterOIDC,
 			}
 
-			g.Expect(r.reconcileAuthenticationConfig(ctx, hcp, cluster)).To(Succeed())
+			hostedControlPlane := hcp.DeepCopy()
+			if tt.withoutOIDCProviders {
+				hostedControlPlane.Spec.OIDCProviders = nil
+			}
+
+			g.Expect(r.reconcileAuthenticationConfig(ctx, hostedControlPlane, cluster)).To(Succeed())
 
 			cm, err := fakeClient.CoreV1().ConfigMaps(namespace).
 				Get(ctx, names.GetAuthenticationConfigMapName(cluster), metav1.GetOptions{})
