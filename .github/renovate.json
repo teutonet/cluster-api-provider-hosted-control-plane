@@ -56,6 +56,16 @@
         "go"
       ],
       "matchPackageNames": [
+        "github.com/prometheus/**",
+        "github.com/prometheus-operator/**"
+      ],
+      "groupName": "Prometheus modules"
+    },
+    {
+      "matchDatasources": [
+        "go"
+      ],
+      "matchPackageNames": [
         "go.etcd.io/etcd/**"
       ],
       "groupName": "etcd modules"
