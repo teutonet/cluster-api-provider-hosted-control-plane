@@ -38,6 +38,16 @@
         "go"
       ],
       "matchPackageNames": [
+        "k8s.io/kube-openapi",
+        "sigs.k8s.io/structured-merge-diff/**"
+      ],
+      "enabled": false
+    },
+    {
+      "matchDatasources": [
+        "go"
+      ],
+      "matchPackageNames": [
         "github.com/aws/**"
       ],
       "groupName": "AWS modules"
