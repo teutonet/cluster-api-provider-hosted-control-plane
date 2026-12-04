@@ -1,0 +1,24 @@
+name: Request team review
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - ready_for_review
+      - reopened
+
+permissions: {}
+
+jobs:
+  request-team-review:
+    if: github.event.pull_request.user.login == 'cwrau' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Request review from the k8s team
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api --method POST "repos/${REPOSITORY}/pulls/${PR_NUMBER}/requested_reviewers" -f 'team_reviewers[]=k8s'
