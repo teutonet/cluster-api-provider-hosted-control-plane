@@ -60,8 +60,10 @@ type HostedControlPlaneSpec struct {
 type HostedControlPlaneInlineSpec struct {
 	//+kubebuilder:validation:Optional
 	Deployment HostedControlPlaneDeployment `json:"deployment,omitempty"`
-	//+kubebuilder:validation:Required
-	Gateway GatewayReference `json:"gateway"`
+	// Gateway overrides the operator's default Gateway. It must have a TLS passthrough listener with a wildcard
+	// hostname. If unset, a ListenerSet is created on the operator's default Gateway instead.
+	//+kubebuilder:validation:Optional
+	Gateway *GatewayReference `json:"gateway,omitempty"`
 
 	//+kubebuilder:validation:Optional
 	KonnectivityClient ScalablePod `json:"konnectivityClient,omitempty"`

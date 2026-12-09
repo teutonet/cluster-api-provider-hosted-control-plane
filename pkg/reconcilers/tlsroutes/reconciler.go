@@ -10,6 +10,8 @@ import (
 	errorsUtil "github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/util/errors"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/util/tracing"
 	"go.opentelemetry.io/otel/trace"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	capiv2 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
@@ -27,11 +29,13 @@ type TLSRoutesReconciler interface {
 
 func NewTLSRoutesReconciler(
 	gatewayClient gwclient.Interface,
+	gatewayConfig operatorutil.GatewayConfig,
 	apiServerServicePort int32,
 	konnectivityServicePort int32,
 ) TLSRoutesReconciler {
 	return &tlsRoutesReconciler{
 		gatewayClient:           gatewayClient,
+		gatewayConfig:           gatewayConfig,
 		apiServerServicePort:    apiServerServicePort,
 		konnectivityServicePort: konnectivityServicePort,
 		tracer:                  tracing.GetTracer("tlsRoutes"),
@@ -40,6 +44,7 @@ func NewTLSRoutesReconciler(
 
 type tlsRoutesReconciler struct {
 	gatewayClient           gwclient.Interface
+	gatewayConfig           operatorutil.GatewayConfig
 	apiServerServicePort    int32
 	konnectivityServicePort int32
 	tracer                  string
@@ -48,6 +53,7 @@ type tlsRoutesReconciler struct {
 var _ TLSRoutesReconciler = &tlsRoutesReconciler{}
 
 //+kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=tlsroutes,verbs=create;patch
+//+kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=listenersets,verbs=create;patch;delete
 
 func (trr *tlsRoutesReconciler) ReconcileTLSRoutes(
 	ctx context.Context,
@@ -56,6 +62,16 @@ func (trr *tlsRoutesReconciler) ReconcileTLSRoutes(
 ) (string, error) {
 	return tracing.WithSpan(ctx, trr.tracer, "ReconcileTLSRoutes",
 		func(ctx context.Context, span trace.Span) (string, error) {
+			if operatorutil.UsesListenerSet(hostedControlPlane) {
+				if ready, err := trr.applyAndCheckListenerSet(
+					ctx, trr.createListenerSet(cluster, hostedControlPlane),
+				); err != nil {
+					return "", err
+				} else if !ready {
+					return "ListenerSet not ready", nil
+				}
+			}
+
 			apiServerTLSRoute := trr.createTLSRoute(
 				names.GetTLSRouteName(cluster),
 				cluster,
@@ -86,6 +102,12 @@ func (trr *tlsRoutesReconciler) ReconcileTLSRoutes(
 				return "konnectivity TLS route not ready", nil
 			}
 
+			if !operatorutil.UsesListenerSet(hostedControlPlane) {
+				if err := trr.deleteListenerSet(ctx, cluster); err != nil {
+					return "", err
+				}
+			}
+
 			return "", nil
 		},
 	)
@@ -104,10 +126,7 @@ func (trr *tlsRoutesReconciler) createTLSRoute(
 		WithOwnerReferences(operatorutil.GetOwnerReferenceApplyConfiguration(hostedControlPlane)).
 		WithSpec(gwv1ac.TLSRouteSpec().
 			WithHostnames(gwv1.Hostname(host)).
-			WithParentRefs(gwv1ac.ParentReference().
-				WithName(gwv1.ObjectName(hostedControlPlane.Spec.Gateway.Name)).
-				WithNamespace(gwv1.Namespace(hostedControlPlane.Spec.Gateway.Namespace)),
-			).
+			WithParentRefs(trr.parentRef(cluster, hostedControlPlane)).
 			WithRules(gwv1ac.TLSRouteRule().
 				WithBackendRefs(gwv1ac.BackendRef().
 					WithName(gwv1.ObjectName(serviceName)).
@@ -116,6 +135,93 @@ func (trr *tlsRoutesReconciler) createTLSRoute(
 				),
 			),
 		)
+}
+
+func (trr *tlsRoutesReconciler) parentRef(
+	cluster *capiv2.Cluster,
+	hostedControlPlane *v1alpha1.HostedControlPlane,
+) *gwv1ac.ParentReferenceApplyConfiguration {
+	if operatorutil.UsesListenerSet(hostedControlPlane) {
+		return gwv1ac.ParentReference().
+			WithGroup(gwv1.GroupName).
+			WithKind("ListenerSet").
+			WithName(gwv1.ObjectName(names.GetListenerSetName(cluster)))
+	}
+	gateway := trr.gatewayConfig.GatewayFor(hostedControlPlane)
+	return gwv1ac.ParentReference().
+		WithName(gwv1.ObjectName(gateway.Name)).
+		WithNamespace(gwv1.Namespace(gateway.Namespace))
+}
+
+func (trr *tlsRoutesReconciler) createListenerSet(
+	cluster *capiv2.Cluster,
+	hostedControlPlane *v1alpha1.HostedControlPlane,
+) *gwv1ac.ListenerSetApplyConfiguration {
+	gateway := trr.gatewayConfig.GatewayFor(hostedControlPlane)
+	return gwv1ac.ListenerSet(names.GetListenerSetName(cluster), cluster.Namespace).
+		WithLabels(names.GetControlPlaneLabels(cluster, "")).
+		WithOwnerReferences(operatorutil.GetOwnerReferenceApplyConfiguration(hostedControlPlane)).
+		WithSpec(gwv1ac.ListenerSetSpec().
+			WithParentRef(gwv1ac.ParentGatewayReference().
+				WithName(gwv1.ObjectName(gateway.Name)).
+				WithNamespace(gwv1.Namespace(gateway.Namespace)),
+			).
+			WithListeners(
+				trr.passthroughListener("apiserver", cluster.Spec.ControlPlaneEndpoint.Host),
+				trr.passthroughListener("konnectivity", names.GetKonnectivityServerHost(cluster)),
+			),
+		)
+}
+
+func (trr *tlsRoutesReconciler) passthroughListener(
+	name string,
+	host string,
+) *gwv1ac.ListenerEntryApplyConfiguration {
+	return gwv1ac.ListenerEntry().
+		WithName(gwv1.SectionName(name)).
+		WithHostname(gwv1.Hostname(host)).
+		WithPort(trr.apiServerServicePort).
+		WithProtocol(gwv1.TLSProtocolType).
+		WithTLS(gwv1ac.ListenerTLSConfig().WithMode(gwv1.TLSModePassthrough)).
+		WithAllowedRoutes(gwv1ac.AllowedRoutes().
+			WithKinds(gwv1ac.RouteGroupKind().
+				WithGroup(gwv1.GroupName).
+				WithKind("TLSRoute"),
+			).
+			WithNamespaces(gwv1ac.RouteNamespaces().WithFrom(gwv1.NamespacesFromSame)),
+		)
+}
+
+// deleteListenerSet removes the ListenerSet of a HostedControlPlane that no longer uses the shared Gateway. It must
+// only run once the TLSRoutes are attached to the Gateway of spec.gateway, otherwise the hostnames would be unrouted.
+func (trr *tlsRoutesReconciler) deleteListenerSet(ctx context.Context, cluster *capiv2.Cluster) error {
+	err := trr.gatewayClient.GatewayV1().ListenerSets(cluster.Namespace).
+		Delete(ctx, names.GetListenerSetName(cluster), metav1.DeleteOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	return errorsUtil.IfErrErrorf("failed to delete %s ListenerSet: %w", names.GetListenerSetName(cluster), err)
+}
+
+func (trr *tlsRoutesReconciler) applyAndCheckListenerSet(
+	ctx context.Context,
+	listenerSet *gwv1ac.ListenerSetApplyConfiguration,
+) (bool, error) {
+	return tracing.WithSpan(ctx, trr.tracer, "ApplyAndCheckListenerSet",
+		func(ctx context.Context, span trace.Span) (bool, error) {
+			appliedListenerSet, err := trr.gatewayClient.GatewayV1().ListenerSets(*listenerSet.Namespace).
+				Apply(ctx, listenerSet, operatorutil.ApplyOptions)
+			if err != nil {
+				return false, errorsUtil.IfErrErrorf("failed to apply %s ListenerSet: %w", *listenerSet.Name, err)
+			}
+
+			return meta.IsStatusConditionTrue(
+				appliedListenerSet.Status.Conditions, string(gwv1.ListenerSetConditionAccepted),
+			) && meta.IsStatusConditionTrue(
+				appliedListenerSet.Status.Conditions, string(gwv1.ListenerSetConditionProgrammed),
+			), nil
+		},
+	)
 }
 
 func (trr *tlsRoutesReconciler) applyAndCheckTLSRoute(

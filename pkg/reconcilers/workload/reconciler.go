@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-logr/logr"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/api/v1alpha1"
+	operatorutil "github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/alias"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/workload/config"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/workload/coredns"
@@ -43,6 +44,7 @@ type WorkloadClusterReconciler interface {
 func NewWorkloadClusterReconciler(
 	managementClusterClient *alias.ManagementClusterClient,
 	gatewayClient gwclient.Interface,
+	gatewayConfig operatorutil.GatewayConfig,
 	workloadClusterClientFactory WorkloadClusterClientFactory,
 	caCertificateDuration time.Duration,
 	certificateDuration time.Duration,
@@ -59,6 +61,7 @@ func NewWorkloadClusterReconciler(
 	return &workloadClusterReconciler{ //nolint:gosec // service account names, not credentials
 		managementClusterClient:             managementClusterClient,
 		gatewayClient:                       gatewayClient,
+		gatewayConfig:                       gatewayConfig,
 		workloadClusterClientFactory:        workloadClusterClientFactory,
 		caCertificateDuration:               caCertificateDuration,
 		certificateDuration:                 certificateDuration,
@@ -85,6 +88,7 @@ func NewWorkloadClusterReconciler(
 type workloadClusterReconciler struct {
 	managementClusterClient             *alias.ManagementClusterClient
 	gatewayClient                       gwclient.Interface
+	gatewayConfig                       operatorutil.GatewayConfig
 	workloadClusterClientFactory        WorkloadClusterClientFactory
 	caCertificateDuration               time.Duration
 	certificateDuration                 time.Duration
@@ -194,6 +198,7 @@ func (wr *workloadClusterReconciler) ReconcileWorkloadClusterResources(
 				workloadClusterClient,
 				workloadClusterCiliumClient,
 				wr.gatewayClient,
+				wr.gatewayConfig,
 				wr.konnectivityNamespace,
 				wr.konnectivityServiceAccount,
 				wr.konnectivityServerAudience,

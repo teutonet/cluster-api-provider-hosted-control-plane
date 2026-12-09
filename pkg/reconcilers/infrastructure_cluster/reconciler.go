@@ -8,6 +8,7 @@ import (
 
 	slices "github.com/samber/lo"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/api/v1alpha1"
+	operatorutil "github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/util/tracing"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -30,10 +31,12 @@ type InfrastructureClusterReconciler interface {
 
 func NewInfrastructureClusterReconciler(
 	client client.Client,
+	gatewayConfig operatorutil.GatewayConfig,
 	apiServerServicePort int32,
 ) InfrastructureClusterReconciler {
 	return &infrastructureClusterReconciler{
 		client:               client,
+		gatewayConfig:        gatewayConfig,
 		apiServerServicePort: apiServerServicePort,
 		tracer:               tracing.GetTracer("infrastructureCluster"),
 	}
@@ -41,13 +44,60 @@ func NewInfrastructureClusterReconciler(
 
 type infrastructureClusterReconciler struct {
 	client               client.Client
+	gatewayConfig        operatorutil.GatewayConfig
 	apiServerServicePort int32
 	tracer               string
 }
 
 var _ InfrastructureClusterReconciler = &infrastructureClusterReconciler{}
 
-var errGatewayMissingListener = errors.New("gateway is missing a TLS listener with a wildcard hostname")
+var (
+	errGatewayMissingListener = errors.New("gateway is missing a TLS listener with a wildcard hostname")
+	errMissingBaseDomain      = errors.New(
+		"the hosted control plane has no spec.gateway and the operator has no GATEWAY_BASE_DOMAIN configured",
+	)
+)
+
+// controlPlaneHost returns the hostname the control plane is reachable on. With spec.gateway it is derived from the
+// wildcard listener of that Gateway, otherwise from the operator's base domain.
+func (i *infrastructureClusterReconciler) controlPlaneHost(
+	ctx context.Context,
+	hostedControlPlane *v1alpha1.HostedControlPlane,
+	cluster *capiv2.Cluster,
+) (string, error) {
+	if operatorutil.UsesListenerSet(hostedControlPlane) {
+		if i.gatewayConfig.BaseDomain == "" {
+			return "", errMissingBaseDomain
+		}
+		return fmt.Sprintf("%s.%s.%s", cluster.Name, cluster.Namespace, i.gatewayConfig.BaseDomain), nil
+	}
+
+	gateway := &gwv1.Gateway{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: hostedControlPlane.Spec.Gateway.Namespace,
+			Name:      hostedControlPlane.Spec.Gateway.Name,
+		},
+	}
+	if err := i.client.Get(ctx, client.ObjectKeyFromObject(gateway), gateway); err != nil {
+		return "", fmt.Errorf("failed to get gateway: %w", err)
+	}
+
+	listener, found := slices.Find(gateway.Spec.Listeners, func(listener gwv1.Listener) bool {
+		return listener.Protocol == gwv1.TLSProtocolType && listener.Hostname != nil &&
+			strings.HasPrefix(string(*listener.Hostname), "*.")
+	})
+	if !found {
+		return "", fmt.Errorf(
+			"no tls listener with wildcard hostname found in gateway %s/%s: %w",
+			gateway.Namespace, gateway.Name,
+			errGatewayMissingListener,
+		)
+	}
+
+	return fmt.Sprintf("%s.%s.%s",
+		cluster.Name, cluster.Namespace, strings.TrimPrefix(string(*listener.Hostname), "*."),
+	), nil
+}
 
 //+kubebuilder:rbac:groups=infrastructure.cluster.x-k8s.io,resources=*,verbs=get;patch
 //+kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=gateways,verbs=get
@@ -60,36 +110,19 @@ func (i *infrastructureClusterReconciler) SyncControlPlaneEndpoint(
 ) (string, error) {
 	return tracing.WithSpan(ctx, i.tracer, "SyncControlPlaneEndpoint",
 		func(ctx context.Context, span trace.Span) (string, error) {
+			gateway := i.gatewayConfig.GatewayFor(hostedControlPlane)
 			span.SetAttributes(
-				attribute.String("gateway.namespace", hostedControlPlane.Spec.Gateway.Namespace),
-				attribute.String("gateway.name", hostedControlPlane.Spec.Gateway.Name),
+				attribute.String("gateway.namespace", gateway.Namespace),
+				attribute.String("gateway.name", gateway.Name),
 			)
-			gateway := &gwv1.Gateway{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: hostedControlPlane.Spec.Gateway.Namespace,
-					Name:      hostedControlPlane.Spec.Gateway.Name,
-				},
-			}
-			if err := i.client.Get(ctx, client.ObjectKeyFromObject(gateway), gateway); err != nil {
-				return "", fmt.Errorf("failed to get gateway: %w", err)
-			}
 
-			listener, found := slices.Find(gateway.Spec.Listeners, func(listener gwv1.Listener) bool {
-				return listener.Protocol == gwv1.TLSProtocolType && listener.Hostname != nil &&
-					strings.HasPrefix(string(*listener.Hostname), "*.")
-			})
-			if !found {
-				return "", fmt.Errorf(
-					"no tls listener with wildcard hostname found in gateway %s/%s: %w",
-					gateway.Namespace, gateway.Name,
-					errGatewayMissingListener,
-				)
+			host, err := i.controlPlaneHost(ctx, hostedControlPlane, cluster)
+			if err != nil {
+				return "", err
 			}
 
 			endpoint := capiv2.APIEndpoint{
-				Host: fmt.Sprintf("%s.%s.%s",
-					cluster.Name, cluster.Namespace, strings.TrimPrefix(string(*listener.Hostname), "*."),
-				),
+				Host: host,
 				Port: i.apiServerServicePort,
 			}
 

@@ -92,15 +92,49 @@ graph TB
 - Kubernetes cluster (management cluster) v1.28+
 - Cluster API v1.11+ installed
 - cert-manager v1.18+ for certificate management
-- Gateway API v1.3+ CRDs installed
-- A Gateway with a TLS wildcard listener (see [Gateway and DNS Configuration](#gateway-and-dns-configuration))
+- Gateway API v1.5+ CRDs installed (`TLSRoute` and `ListenerSet` v1)
+- A shared Gateway that allows ListenerSets, or a Gateway with a TLS wildcard listener (see
+  [Gateway and DNS Configuration](#gateway-and-dns-configuration))
 
 ### Gateway and DNS Configuration
 
-The provider requires a Gateway with a **TLS listener using a wildcard hostname**. This is used to route traffic to
-hosted control planes.
+Hosted control planes are reached through a Gateway. There are two ways to set it up.
 
-#### Gateway Setup
+#### Shared Gateway with ListenerSets (default)
+
+If a `HostedControlPlane` sets no `spec.gateway`, the operator creates a `ListenerSet` per cluster on a shared Gateway,
+with two TLS passthrough listeners on port 443 (the API server and the Konnectivity hostname), and attaches the
+TLSRoutes to it. The Gateway needs no per-cluster configuration, it only has to allow ListenerSets from the cluster
+namespaces:
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ingress-controller
+  namespace: ingress
+spec:
+  gatewayClassName: envoy
+  allowedListeners:
+    namespaces:
+      from: All
+  listeners:
+    - name: default
+      protocol: HTTP
+      port: 80
+```
+
+The operator finds the Gateway and the domain through these environment variables (see
+[Configuration](#configuration)):
+
+- `GATEWAY_NAMESPACE` / `GATEWAY_NAME`: the shared Gateway, default `ingress/ingress-controller`
+- `GATEWAY_BASE_DOMAIN`: the endpoint of a cluster is `<cluster-name>.<cluster-namespace>.<GATEWAY_BASE_DOMAIN>`.
+  Without it, a `HostedControlPlane` without `spec.gateway` fails to reconcile.
+
+#### Dedicated Gateway (`spec.gateway`)
+
+Set `spec.gateway` to use a Gateway of your own instead. It needs a **TLS listener using a wildcard hostname**, no
+ListenerSet is created, and the TLSRoutes attach to that Gateway.
 
 Create a Gateway with a TLS passthrough listener:
 
@@ -196,9 +230,9 @@ metadata:
 spec:
   version: v1.33.0
   replicas: 3
+  # Optional: without it, the operator's shared Gateway is used through a ListenerSet.
+  # See "Gateway and DNS Configuration" section above
   gateway:
-    # Reference to the Gateway with a TLS wildcard listener
-    # See "Gateway and DNS Configuration" section above
     name: capi
     namespace: capi-system
 ```
@@ -382,6 +416,9 @@ To not ship the roles, remove `./rbac-aggregation.yaml` from `config/kustomizati
 | `LOG_LEVEL`                   | Log level (debug, info, etc.)    | info                                  |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OpenTelemetry collector endpoint | -                                     |
 | `MANAGEMENT_CLUSTER_OIDC`     | Trust management cluster tokens  | true                                  |
+| `GATEWAY_NAMESPACE`           | Namespace of the shared Gateway  | ingress                               |
+| `GATEWAY_NAME`                | Name of the shared Gateway       | ingress-controller                    |
+| `GATEWAY_BASE_DOMAIN`         | Base domain of cluster endpoints | -                                     |
 
 ## 📈 Monitoring
 
@@ -488,7 +525,7 @@ for details on:
 | Kubernetes   | v1.28+  |
 | Cluster API  | v1.11+  |
 | cert-manager | v1.18+  |
-| Gateway API  | v1.3+   |
+| Gateway API  | v1.5+   |
 | Go           | 1.25+   |
 
 ## 🛣️ Roadmap
