@@ -45,7 +45,7 @@ require (
 	k8s.io/kubelet v0.37.3
 	k8s.io/kubernetes v1.37.4
 	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
-	sigs.k8s.io/cluster-api v1.14.4
+	sigs.k8s.io/cluster-api v1.15.0
 	sigs.k8s.io/cluster-api/api v1.14.4
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/gateway-api v1.7.0
@@ -178,7 +178,7 @@ require (
 	github.com/spf13/afero v1.15.0 // indirect
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
-	github.com/spf13/pflag v1.0.10 // indirect
+	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/spf13/viper v1.21.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
