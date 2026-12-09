@@ -220,6 +220,10 @@ func GetTLSRouteName(cluster *capiv2.Cluster) string {
 	return cluster.Name
 }
 
+func GetListenerSetName(cluster *capiv2.Cluster) string {
+	return cluster.Name
+}
+
 func GetKonnectivityTLSRouteName(cluster *capiv2.Cluster) string {
 	return cluster.Name + "-konnectivity"
 }

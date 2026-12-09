@@ -10,6 +10,7 @@ import (
 	ciliumclient "github.com/cilium/cilium/pkg/k8s/client/clientset/versioned"
 	. "github.com/onsi/gomega"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/api/v1alpha1"
+	operatorutil "github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util/recorder"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/alias"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/etcd_cluster/etcd_client"
@@ -78,6 +79,7 @@ func createTestReconcilerWithFilter(client client.Client, reconcileFilter string
 		"test-namespace",
 		reconcileFilter,
 		true,
+		operatorutil.GatewayConfig{Namespace: "ingress", Name: "ingress-controller", BaseDomain: "example.com"},
 	)
 }
 

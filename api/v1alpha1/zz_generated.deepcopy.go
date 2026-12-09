@@ -399,7 +399,11 @@ func (in *HostedControlPlaneInitializationStatus) DeepCopy() *HostedControlPlane
 func (in *HostedControlPlaneInlineSpec) DeepCopyInto(out *HostedControlPlaneInlineSpec) {
 	*out = *in
 	in.Deployment.DeepCopyInto(&out.Deployment)
-	out.Gateway = in.Gateway
+	if in.Gateway != nil {
+		in, out := &in.Gateway, &out.Gateway
+		*out = new(GatewayReference)
+		**out = **in
+	}
 	in.KonnectivityClient.DeepCopyInto(&out.KonnectivityClient)
 	in.KubeProxy.DeepCopyInto(&out.KubeProxy)
 	in.CoreDNS.DeepCopyInto(&out.CoreDNS)

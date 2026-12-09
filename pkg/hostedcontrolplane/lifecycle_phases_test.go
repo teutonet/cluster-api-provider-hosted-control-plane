@@ -20,6 +20,7 @@ import (
 	slices "github.com/samber/lo"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/api/v1alpha1"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/api/v1alpha1/webhook"
+	operatorutil "github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util/names"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util/recorder"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/alias"
@@ -187,7 +188,7 @@ func TestHostedControlPlane_FullLifecycle(t *testing.T) {
 		Spec: v1alpha1.HostedControlPlaneSpec{
 			Version: "v1.28.0",
 			HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-				Gateway: v1alpha1.GatewayReference{
+				Gateway: &v1alpha1.GatewayReference{
 					Namespace: "default",
 					Name:      "test-gateway",
 				},
@@ -283,6 +284,7 @@ func TestHostedControlPlane_FullLifecycle(t *testing.T) {
 		"default",
 		"",
 		true,
+		operatorutil.GatewayConfig{Namespace: "ingress", Name: "ingress-controller", BaseDomain: "example.com"},
 	)
 
 	req := reconcile.Request{
