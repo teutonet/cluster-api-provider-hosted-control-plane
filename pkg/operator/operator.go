@@ -19,6 +19,7 @@ import (
 	webhookv1alpha1 "github.com/teutonet/cluster-api-provider-hosted-control-plane/api/v1alpha1/webhook"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/hostedcontrolplane"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/etc"
+	operatorutil "github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util/emit"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/alias"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/etcd_cluster/etcd_client"
@@ -114,6 +115,11 @@ func Start(ctx context.Context, version string, operatorConfig etc.Config) (retE
 		operatorConfig.ControllerNamespace,
 		operatorConfig.ReconcileFilter,
 		operatorConfig.ManagementClusterOIDC,
+		operatorutil.GatewayConfig{
+			Namespace:  operatorConfig.GatewayNamespace,
+			Name:       operatorConfig.GatewayName,
+			BaseDomain: operatorConfig.GatewayBaseDomain,
+		},
 		tracerProvider, tracingWrapper,
 	); err != nil {
 		return err
@@ -168,6 +174,7 @@ func setupControllers(
 	controllerNamespace string,
 	reconcileFilter string,
 	managementClusterOIDC bool,
+	gatewayConfig operatorutil.GatewayConfig,
 	tracerProvider *trace.TracerProvider,
 	tracingWrapper func(rt http.RoundTripper) http.RoundTripper,
 ) error {
@@ -259,6 +266,7 @@ func setupControllers(
 		controllerNamespace,
 		reconcileFilter,
 		managementClusterOIDC,
+		gatewayConfig,
 	).SetupWithManager(mgr, maxConcurrentReconciles, predicateLogger); err != nil {
 		return fmt.Errorf("failed to setup controller: %w", err)
 	}

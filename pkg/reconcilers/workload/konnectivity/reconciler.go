@@ -44,6 +44,7 @@ func NewKonnectivityReconciler(
 	managementClusterClient *alias.WorkloadClusterClient,
 	ciliumClient ciliumclient.Interface,
 	gatewayClient gwclient.Interface,
+	gatewayConfig operatorutil.GatewayConfig,
 	konnectivityNamespace string,
 	konnectivityServiceAccount string,
 	konnectivityServerAudience string,
@@ -57,6 +58,7 @@ func NewKonnectivityReconciler(
 			Tracer:                tracing.GetTracer("konnectivity"),
 		},
 		gatewayClient:                       gatewayClient,
+		gatewayConfig:                       gatewayConfig,
 		konnectivityServerAudience:          konnectivityServerAudience,
 		konnectivityServicePort:             konnectivityServicePort,
 		metricsScrapingEnabled:              metricsScrapingEnabled,
@@ -69,6 +71,7 @@ func NewKonnectivityReconciler(
 type konnectivityReconciler struct {
 	reconcilers.WorkloadResourceReconciler
 	gatewayClient                       gwclient.Interface
+	gatewayConfig                       operatorutil.GatewayConfig
 	konnectivityNamespace               string
 	konnectivityServerAudience          string
 	konnectivityServicePort             int32
@@ -266,9 +269,10 @@ func (kr *konnectivityReconciler) reconcileKonnectivityDeployment(
 				return "", fmt.Errorf("failed to list nodes: %w", err)
 			}
 
+			gatewayName := kr.gatewayConfig.GatewayFor(hostedControlPlane)
 			gateway, err := kr.gatewayClient.GatewayV1().
-				Gateways(hostedControlPlane.Spec.Gateway.Namespace).
-				Get(ctx, hostedControlPlane.Spec.Gateway.Name, metav1.GetOptions{})
+				Gateways(gatewayName.Namespace).
+				Get(ctx, gatewayName.Name, metav1.GetOptions{})
 			if err != nil {
 				return "", fmt.Errorf("failed to get gateway: %w", err)
 			}

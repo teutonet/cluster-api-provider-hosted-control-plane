@@ -33,6 +33,17 @@ type Config struct {
 	// management cluster. This requires the management cluster to serve its OIDC discovery document and JWKS to
 	// unauthenticated clients.
 	ManagementClusterOIDC bool `env:"MANAGEMENT_CLUSTER_OIDC" envDefault:"true"`
+
+	// GatewayNamespace is the namespace of the shared Gateway that HostedControlPlanes without spec.gateway get a
+	// ListenerSet on.
+	GatewayNamespace string `env:"GATEWAY_NAMESPACE" envDefault:"ingress"`
+
+	// GatewayName is the name of that shared Gateway.
+	GatewayName string `env:"GATEWAY_NAME" envDefault:"ingress-controller"`
+
+	// GatewayBaseDomain is the domain the control plane endpoints of HostedControlPlanes without spec.gateway are
+	// created under, as <cluster>.<namespace>.<base domain>.
+	GatewayBaseDomain string `env:"GATEWAY_BASE_DOMAIN"`
 }
 
 func GetOperatorConfig() (Config, error) {
