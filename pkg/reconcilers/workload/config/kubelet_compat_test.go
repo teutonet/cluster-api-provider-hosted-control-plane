@@ -24,7 +24,8 @@ func buildTestKubeletConfigYAML(g Gomega) string {
 // runKubeletWithConfig starts the real kubelet for the given version with
 // configYaml, waits for it to exit (it always does here — no container
 // runtime is ever present), and returns everything it logged.
-func runKubeletWithConfig(g Gomega, ctx context.Context, version, configYaml string) string {
+func runKubeletWithConfig(t *testing.T, g Gomega, ctx context.Context, version, configYaml string) string {
+	t.Helper()
 	// Our generated KubeletConfiguration points authentication.x509.clientCAFile
 	// at /etc/kubernetes/pki/ca.crt. Without a real file there, kubelet fails
 	// on that check before logging anything else at all in some minors (the
@@ -51,8 +52,8 @@ func runKubeletWithConfig(g Gomega, ctx context.Context, version, configYaml str
 		testcontainers.WithCmd("/kubelet", "--config", "/kubelet-config.yaml"),
 		testcontainers.WithWaitStrategy(wait.ForExit()),
 	)
+	testcontainers.CleanupContainer(t, container)
 	g.Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = container.Terminate(ctx) }()
 
 	logs, err := k8scompat.CollectLogs(ctx, container)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -72,7 +73,7 @@ func TestKubeletConfiguration_NoLenientDecodingAcrossSupportedMinors(t *testing.
 		t.Run(version, func(t *testing.T) {
 			t.Parallel()
 			g, _, _ := G(t)
-			logs := runKubeletWithConfig(g, ctx, version, configYaml)
+			logs := runKubeletWithConfig(t, g, ctx, version, configYaml)
 			// Positive sentinel: proves kubelet actually got far enough to log
 			// its version — an unconditional, very early log call — so the
 			// negative assertion below isn't vacuously true (e.g. because the
@@ -106,7 +107,7 @@ func TestKubeletConfiguration_LogsLenientDecodingOnUnknownField(t *testing.T) {
 
 	configYaml := buildTestKubeletConfigYAML(g) + "bogusUnknownField: true\n"
 
-	logs := runKubeletWithConfig(g, ctx, version, configYaml)
+	logs := runKubeletWithConfig(t, g, ctx, version, configYaml)
 	g.Expect(logs).To(ContainSubstring("lenient decoding"),
 		"kubelet %s did not log a lenient-decoding fallback for an injected unknown field — the detector may be broken:\n%s",
 		version, logs)
