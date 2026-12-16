@@ -39,7 +39,8 @@ func buildTestKubeProxyConfigYAML(g Gomega, kubeconfigFileName string) []byte {
 // comment in the caller for why that's actually what makes this a useful
 // test rather than a slower, privilege-dependent one), and returns
 // everything it logged.
-func runKubeProxyWithConfig(g Gomega, ctx context.Context, version string, configYaml []byte) string {
+func runKubeProxyWithConfig(t *testing.T, g Gomega, ctx context.Context, version string, configYaml []byte) string {
+	t.Helper()
 	container, err := testcontainers.Run(ctx, "registry.k8s.io/kube-proxy:"+version,
 		testcontainers.WithFiles(testcontainers.ContainerFile{
 			Reader:            bytes.NewReader(configYaml),
@@ -49,8 +50,8 @@ func runKubeProxyWithConfig(g Gomega, ctx context.Context, version string, confi
 		testcontainers.WithCmd("kube-proxy", "--config", "/config.yaml"),
 		testcontainers.WithWaitStrategy(wait.ForExit()),
 	)
+	testcontainers.CleanupContainer(t, container)
 	g.Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = container.Terminate(ctx) }()
 
 	logs, err := k8scompat.CollectLogs(ctx, container)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -71,7 +72,7 @@ func TestKubeProxyConfiguration_NoLenientDecodingAcrossSupportedMinors(t *testin
 		t.Run(version, func(t *testing.T) {
 			t.Parallel()
 			g, _, _ := G(t)
-			logs := runKubeProxyWithConfig(g, ctx, version, configYaml)
+			logs := runKubeProxyWithConfig(t, g, ctx, version, configYaml)
 			// Positive sentinel: kube-proxy can only know to look for
 			// testKubeProxyConfigMountPath/kubeconfigFileName by having
 			// already decoded our ClientConnection.Kubeconfig field out of
@@ -106,7 +107,7 @@ func TestKubeProxyConfiguration_LogsLenientDecodingOnUnknownField(t *testing.T) 
 
 	configYaml := append(buildTestKubeProxyConfigYAML(g, "kubeconfig.conf"), []byte("bogusUnknownField: true\n")...)
 
-	logs := runKubeProxyWithConfig(g, ctx, version, configYaml)
+	logs := runKubeProxyWithConfig(t, g, ctx, version, configYaml)
 	g.Expect(logs).To(ContainSubstring("lenient decoding"),
 		"kube-proxy %s did not log a lenient-decoding fallback for an injected unknown field"+
 			" — the detector may be broken:\n%s",

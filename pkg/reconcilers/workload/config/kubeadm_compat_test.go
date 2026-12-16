@@ -58,8 +58,8 @@ func TestClusterConfiguration_ValidAcrossSupportedMinors(t *testing.T) {
 				testcontainers.WithCmd("/kubeadm", "config", "validate", "--config", "/cluster-configuration.yaml"),
 				testcontainers.WithWaitStrategy(wait.ForExit()),
 			)
+			testcontainers.CleanupContainer(t, container)
 			g.Expect(err).NotTo(HaveOccurred())
-			defer func() { _ = container.Terminate(ctx) }()
 
 			state, err := container.State(ctx)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -97,8 +97,8 @@ func TestClusterConfiguration_KubeadmRejectsUnknownField(t *testing.T) {
 		testcontainers.WithCmd("/kubeadm", "config", "validate", "--config", "/cluster-configuration.yaml"),
 		testcontainers.WithWaitStrategy(wait.ForExit()),
 	)
+	testcontainers.CleanupContainer(t, container)
 	g.Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = container.Terminate(ctx) }()
 
 	state, err := container.State(ctx)
 	g.Expect(err).NotTo(HaveOccurred())

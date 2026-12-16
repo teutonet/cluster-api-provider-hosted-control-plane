@@ -61,6 +61,8 @@ jobs:
       - run: task test
 
       - run: task test-compat
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: true
 
       - run: task lint
 
