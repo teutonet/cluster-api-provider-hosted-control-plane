@@ -33,7 +33,7 @@ require (
 	go.uber.org/zap v1.28.0
 	go4.org v0.0.0-20261028031214-ed6929a230fe
 	golang.org/x/text v0.44.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 	k8s.io/api v0.37.3
 	k8s.io/apiextensions-apiserver v0.37.3
 	k8s.io/apimachinery v0.37.3
