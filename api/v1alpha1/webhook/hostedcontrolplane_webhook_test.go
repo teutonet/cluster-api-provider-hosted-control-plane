@@ -32,7 +32,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 					Version:  "v1.28.0",
 					Replicas: new(int32(3)),
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "default",
 						},
@@ -55,7 +55,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 					Version:  "1.28.0",
 					Replicas: new(int32(1)),
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "default",
 						},
@@ -78,7 +78,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "invalid-version",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "default",
 						},
@@ -101,7 +101,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "default",
 						},
@@ -125,7 +125,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "default",
 						},
@@ -145,7 +145,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
+						Gateway: &v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
 						ETCD:    v1alpha1.ETCDComponent{AutoGrow: new(true)},
 						OIDCProviders: map[string]v1alpha1.OIDCProvider{
 							importcycle.LocalClusterOIDCEndpoint: {
@@ -168,7 +168,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
+						Gateway: &v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
 						ETCD:    v1alpha1.ETCDComponent{AutoGrow: new(true)},
 						OIDCProviders: map[string]v1alpha1.OIDCProvider{
 							"https://oidc.example.com": {
@@ -190,7 +190,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
+						Gateway: &v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
 						ETCD:    v1alpha1.ETCDComponent{AutoGrow: new(true)},
 						Certificates: v1alpha1.CertificatesSpec{
 							RootCACertificateDuration: &metav1.Duration{Duration: 10 * 365 * 24 * time.Hour},
@@ -208,7 +208,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
+						Gateway: &v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
 						ETCD:    v1alpha1.ETCDComponent{AutoGrow: new(true)},
 						Certificates: v1alpha1.CertificatesSpec{
 							RootCACertificateDuration: &metav1.Duration{Duration: 5 * 365 * 24 * time.Hour},
@@ -226,7 +226,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
+						Gateway: &v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
 						ETCD:    v1alpha1.ETCDComponent{AutoGrow: new(true)},
 						Certificates: v1alpha1.CertificatesSpec{
 							RootCACertificateDuration: &metav1.Duration{Duration: 1 * 365 * 24 * time.Hour},
@@ -245,7 +245,7 @@ func TestHostedControlPlaneWebhook_ValidateCreate(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
+						Gateway: &v1alpha1.GatewayReference{Name: "test-gateway", Namespace: "default"},
 						ETCD:    v1alpha1.ETCDComponent{AutoGrow: new(true)},
 						Certificates: v1alpha1.CertificatesSpec{
 							RootCACertificateDuration: &metav1.Duration{Duration: 24 * time.Hour},
@@ -284,7 +284,7 @@ func TestHostedControlPlaneWebhook_ValidateUpdate(t *testing.T) {
 			Spec: v1alpha1.HostedControlPlaneSpec{
 				Version: version,
 				HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-					Gateway: v1alpha1.GatewayReference{
+					Gateway: &v1alpha1.GatewayReference{
 						Name:      "test-gateway",
 						Namespace: "default",
 					},

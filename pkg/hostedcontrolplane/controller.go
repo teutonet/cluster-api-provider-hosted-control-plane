@@ -21,6 +21,7 @@ import (
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/api"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/api/v1alpha1"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/importcycle"
+	operatorutil "github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util/emit"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/operator/util/recorder"
 	"github.com/teutonet/cluster-api-provider-hosted-control-plane/pkg/reconcilers/alias"
@@ -91,9 +92,11 @@ func NewHostedControlPlaneReconciler(
 	controllerNamespace string,
 	reconcileFilter string,
 	managementClusterOIDC bool,
+	gatewayConfig operatorutil.GatewayConfig,
 ) HostedControlPlaneReconciler {
 	return &hostedControlPlaneReconciler{
 		client:                         client,
+		gatewayConfig:                  gatewayConfig,
 		managementClusterClient:        managementClusterClient,
 		certManagerClient:              certManagerClient,
 		gatewayClient:                  gatewayClient,
@@ -134,6 +137,7 @@ type hostedControlPlaneReconciler struct {
 	managementClusterClient      *alias.ManagementClusterClient
 	certManagerClient            cmclient.Interface
 	gatewayClient                gwclient.Interface
+	gatewayConfig                operatorutil.GatewayConfig
 	monitoringClient             monitoringclient.Interface
 	etcdClientFactory            etcd_client.EtcdClientFactory
 	s3ClientFactory              s3_client.S3ClientFactory
@@ -182,6 +186,7 @@ var _ HostedControlPlaneReconciler = &hostedControlPlaneReconciler{}
 //+kubebuilder:rbac:groups=scheduling.k8s.io,resources=priorityclasses,verbs=watch;list
 //+kubebuilder:rbac:groups=cert-manager.io,resources=certificates,verbs=watch;list;delete
 //+kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=tlsroutes,verbs=watch;list
+//+kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=listenersets,verbs=watch;list
 //+kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=gateways,verbs=watch;list
 //+kubebuilder:rbac:groups=cluster.x-k8s.io,resources=clusters,verbs=watch;list
 //+kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=hostedcontrolplanes,verbs=watch;list
@@ -203,6 +208,7 @@ func (r *hostedControlPlaneReconciler) SetupWithManager(
 			Owns(&appsv1.Deployment{}).
 			Owns(&policyv1.PodDisruptionBudget{}).
 			Owns(&gwv1.TLSRoute{}).
+			Owns(&gwv1.ListenerSet{}).
 			Watches(&corev1.Secret{},
 				handler.EnqueueRequestsFromMapFunc(r.secretToHostedControlPlane),
 				builder.WithPredicates(
@@ -702,17 +708,20 @@ func (r *hostedControlPlaneReconciler) reconcileNormal(
 			)
 			tlsRoutesReconciler := tlsroutes.NewTLSRoutesReconciler(
 				r.gatewayClient,
+				r.gatewayConfig,
 				r.apiServerServicePort,
 				r.konnectivityServicePort,
 			)
 			infrastructureClusterReconciler := infrastructure_cluster.NewInfrastructureClusterReconciler(
 				r.client,
+				r.gatewayConfig,
 				r.apiServerServicePort,
 			)
 			nodeRotationReconciler := node_rotation.NewNodeRotationReconciler(r.client, r.certManagerClient)
 			workloadClusterReconciler := workload.NewWorkloadClusterReconciler(
 				r.managementClusterClient,
 				r.gatewayClient,
+				r.gatewayConfig,
 				func(
 					ctx context.Context, managementClusterClient *alias.ManagementClusterClient, cluster *capiv2.Cluster,
 				) (*alias.WorkloadClusterClient, ciliumclient.Interface, error) {

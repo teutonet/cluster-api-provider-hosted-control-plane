@@ -41,7 +41,7 @@ func TestTLSRoutesReconciler_TrafficRouting(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "gateway-system",
 						},
@@ -77,7 +77,7 @@ func TestTLSRoutesReconciler_TrafficRouting(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "gateway-system",
 						},
@@ -231,7 +231,7 @@ func TestTLSRoutesReconciler_CertificateIntegration(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "gateway-system",
 						},
@@ -309,7 +309,7 @@ func TestTLSRoutesReconciler_GatewayFailover(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "gateway-system",
 						},
@@ -343,7 +343,7 @@ func TestTLSRoutesReconciler_GatewayFailover(t *testing.T) {
 				Spec: v1alpha1.HostedControlPlaneSpec{
 					Version: "v1.28.0",
 					HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-						Gateway: v1alpha1.GatewayReference{
+						Gateway: &v1alpha1.GatewayReference{
 							Name:      "test-gateway",
 							Namespace: "gateway-system",
 						},
@@ -407,7 +407,7 @@ func TestTLSRoutesReconciler_MultipleEndpoints(t *testing.T) {
 		Spec: v1alpha1.HostedControlPlaneSpec{
 			Version: "v1.28.0",
 			HostedControlPlaneInlineSpec: v1alpha1.HostedControlPlaneInlineSpec{
-				Gateway: v1alpha1.GatewayReference{
+				Gateway: &v1alpha1.GatewayReference{
 					Name:      "test-gateway",
 					Namespace: "gateway-system",
 				},
