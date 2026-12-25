@@ -17,8 +17,8 @@ func TestKubeadmKubeletContainer_KubeadmVersionMatches(t *testing.T) {
 		"v1.37.1",
 		testcontainers.WithCmd("/kubeadm", "version", "-o", "short"),
 	)
+	testcontainers.CleanupContainer(t, container)
 	g.Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = container.Terminate(ctx) }()
 
 	logs, err := CollectLogs(ctx, container)
 	g.Expect(err).NotTo(HaveOccurred())

@@ -45,10 +45,8 @@ func TestEtcdClientServerCompatibility(t *testing.T) {
 		},
 		Started: true,
 	})
+	testcontainers.CleanupContainer(t, container)
 	g.Expect(err).NotTo(HaveOccurred(), "failed to start etcd image %s", image)
-	t.Cleanup(func() {
-		g.Expect(container.Terminate(context.Background())).To(Succeed())
-	})
 
 	endpoint, err := container.PortEndpoint(ctx, "2379/tcp", "http")
 	g.Expect(err).NotTo(HaveOccurred())

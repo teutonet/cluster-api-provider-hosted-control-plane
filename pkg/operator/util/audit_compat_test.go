@@ -28,7 +28,8 @@ func testAuditPolicyYAML(g Gomega) string {
 // version with policyYaml as its audit policy, waits until it's logged
 // that it finished loading the audit policy (see the wait strategy comment
 // below), and returns everything logged up to then.
-func runKubeAPIServerWithAuditPolicy(g Gomega, ctx context.Context, version, policyYaml string) string {
+func runKubeAPIServerWithAuditPolicy(t *testing.T, g Gomega, ctx context.Context, version, policyYaml string) string {
+	t.Helper()
 	saKeyPEM, saCertPEM := k8scompat.MustSelfSignedKeyPair(g)
 	_, caCertPEM := k8scompat.MustSelfSignedKeyPair(g)
 
@@ -91,8 +92,8 @@ func runKubeAPIServerWithAuditPolicy(g Gomega, ctx context.Context, version, pol
 			wait.ForLog("Load audit policy rules success").WithStartupTimeout(15*time.Second),
 		),
 	)
+	testcontainers.CleanupContainer(t, container)
 	g.Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = container.Terminate(ctx) }()
 
 	logs, err := k8scompat.CollectLogs(ctx, container)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -112,7 +113,7 @@ func TestAuditPolicy_NoLenientDecodingAcrossSupportedMinors(t *testing.T) {
 		t.Run(version, func(t *testing.T) {
 			t.Parallel()
 			g, _, _ := G(t)
-			logs := runKubeAPIServerWithAuditPolicy(g, ctx, version, policyYaml)
+			logs := runKubeAPIServerWithAuditPolicy(t, g, ctx, version, policyYaml)
 			// See kube-apiserver's audit/policy/reader.go (upstream): this exact
 			// wording is what it logs when strict decoding fails and it falls
 			// back to lenient decoding, silently dropping the unrecognized
@@ -139,7 +140,7 @@ func TestAuditPolicy_LogsLenientDecodingOnUnknownField(t *testing.T) {
 
 	brokenPolicyYaml := testAuditPolicyYAML(g) + "  bogusUnknownField: true\n"
 
-	logs := runKubeAPIServerWithAuditPolicy(g, ctx, version, brokenPolicyYaml)
+	logs := runKubeAPIServerWithAuditPolicy(t, g, ctx, version, brokenPolicyYaml)
 	g.Expect(logs).To(ContainSubstring("lenient decoding"),
 		"kube-apiserver %s did not log a lenient-decoding fallback for an injected unknown field"+
 			" — the detector may be broken:\n%s",
